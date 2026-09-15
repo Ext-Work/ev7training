@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { generateCertificateNo } from '@/lib/utils'
+import { getTrainingStatus, hasCompletedAllMandatory } from '@/lib/training-status'
 
 export async function PUT(
   request: NextRequest,
@@ -32,36 +33,10 @@ export async function PUT(
     }
     
     if (passed) {
-      // Get driver's car model to filter relevant mandatory courses
-      const driverInfo = await prisma.driver.findUnique({ where: { id: driver_id } });
-      const driverCarModel = driverInfo?.car_model || null;
+      const trainingStatus = await getTrainingStatus(driver_id)
 
-      const allMandatoryCourses = await prisma.course.findMany({
-        where: {
-          is_active: true,
-          is_mandatory: true,
-        }
-      });
-
-      const mandatoryCourses = allMandatoryCourses.filter(c => {
-        if (!c.target_car_model) return true;
-        const targets = c.target_car_model.split(',').map(s => s.trim()).filter(Boolean);
-        if (targets.length === 0) return true;
-        return driverCarModel ? targets.includes(driverCarModel) : false;
-      });
-
-      const passedAttempts = await prisma.courseAttempt.findMany({
-        where: { driver_id, passed: true }
-      });
-      
-      const passedCourseIds = new Set(passedAttempts.map(a => a.course_id));
-      const hasPassedAllMandatory = mandatoryCourses.every(c => passedCourseIds.has(c.id));
-
-      if (hasPassedAllMandatory) {
-        const existingCert = await prisma.certificate.findFirst({
-          where: { driver_id }
-        })
-        if (!existingCert) {
+      if (trainingStatus && hasCompletedAllMandatory(trainingStatus)) {
+        if (!trainingStatus.certificate) {
           await prisma.certificate.create({
             data: { certificate_no: generateCertificateNo(), driver_id, score: 100 }
           })

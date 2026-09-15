@@ -13,6 +13,7 @@ services:
       - AUTH_TRUST_HOST=true
       - NEXTAUTH_URL=https://learning.ev7tracking.com
       - NEXT_PUBLIC_APP_URL=https://learning.ev7tracking.com
+      - EXTERNAL_API_KEY=${EXTERNAL_API_KEY}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
       interval: 30s

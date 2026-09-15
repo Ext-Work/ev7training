@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { matchesCarModel } from '@/lib/training-status'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,12 +37,7 @@ export async function GET() {
     },
   })
 
-  const courses = allCourses.filter(c => {
-    if (!c.target_car_model) return true;
-    const targets = c.target_car_model.split(',').map(s => s.trim()).filter(Boolean);
-    if (targets.length === 0) return true;
-    return driver?.car_model ? targets.includes(driver.car_model) : false;
-  });
+  const courses = allCourses.filter(c => matchesCarModel(c.target_car_model, driver?.car_model ?? null))
 
   // Get driver's progress for all steps
   const stepIds = courses.flatMap(c => c.steps.map(s => s.id))
