@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { matchesCarModel } from '@/lib/training-status'
+import { courseMatchesDriver } from '@/lib/training-status'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +15,7 @@ export async function GET() {
 
   const driver = await prisma.driver.findUnique({
     where: { id: driverId },
-    select: { car_model: true }
+    select: { car_model: true, project_type: true }
   })
 
   const allCourses = await prisma.course.findMany({
@@ -37,7 +37,12 @@ export async function GET() {
     },
   })
 
-  const courses = allCourses.filter(c => matchesCarModel(c.target_car_model, driver?.car_model ?? null))
+  const courses = allCourses.filter(c =>
+    courseMatchesDriver(c, {
+      car_model: driver?.car_model ?? null,
+      project_type: driver?.project_type ?? null,
+    })
+  )
 
   // Get driver's progress for all steps
   const stepIds = courses.flatMap(c => c.steps.map(s => s.id))

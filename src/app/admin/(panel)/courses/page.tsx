@@ -1,14 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Plus, BookOpen, ChevronRight, PlayCircle, ClipboardCheck, ToggleLeft, ToggleRight, Loader2, MoreVertical, X } from 'lucide-react'
+import { Plus, BookOpen, ChevronRight, PlayCircle, ClipboardCheck, ToggleLeft, ToggleRight, Loader2, MoreVertical } from 'lucide-react'
 import KebabMenu from './KebabMenu'
+import TagInput from './TagInput'
 
 interface CourseItem {
   id: string
   title: string
   description: string | null
   target_car_model: string | null
+  target_project_type: string | null
   pass_score: number
   is_active: boolean
   is_mandatory: boolean
@@ -21,14 +23,15 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState<CourseItem[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
-  const [form, setForm] = useState({ title: '', description: '', pass_score: 80, target_car_model: '', is_mandatory: true })
+  const [form, setForm] = useState({ title: '', description: '', pass_score: 80, target_car_model: '', target_project_type: '', is_mandatory: true })
   const [creating, setCreating] = useState(false)
   const [carModels, setCarModels] = useState<string[]>([])
-  const [carInput, setCarInput] = useState('')
+  const [projectTypes, setProjectTypes] = useState<string[]>([])
 
   useEffect(() => {
     fetchCourses()
     fetchCarModels()
+    fetchProjectTypes()
   }, [])
 
   const fetchCarModels = async () => {
@@ -36,6 +39,16 @@ export default function CoursesPage() {
       const res = await fetch('/api/admin/drivers/car-models')
       const data = await res.json()
       setCarModels(data.models || [])
+    } catch(err) {
+      console.error(err)
+    }
+  }
+
+  const fetchProjectTypes = async () => {
+    try {
+      const res = await fetch('/api/admin/drivers/project-types')
+      const data = await res.json()
+      setProjectTypes(data.projectTypes || [])
     } catch(err) {
       console.error(err)
     }
@@ -64,8 +77,7 @@ export default function CoursesPage() {
       })
       if (res.ok) {
         setShowCreate(false)
-        setForm({ title: '', description: '', pass_score: 80, target_car_model: '', is_mandatory: true })
-        setCarInput('')
+        setForm({ title: '', description: '', pass_score: 80, target_car_model: '', target_project_type: '', is_mandatory: true })
         fetchCourses()
       }
     } catch (err) {
@@ -163,6 +175,13 @@ export default function CoursesPage() {
                           ))}
                         </div>
                       )}
+                      {course.target_project_type && (
+                        <div className="flex gap-1 flex-wrap">
+                          {course.target_project_type.split(',').map(t => t.trim()).filter(Boolean).map(t => (
+                            <span key={t} className="bg-blue-50 text-blue-600 px-2 rounded-full font-medium">เฉพาะโครงการ: {t}</span>
+                          ))}
+                        </div>
+                      )}
                       <span>{course._count.attempts} ผู้เข้าเรียน</span>
                     </div>
                   </div>
@@ -216,64 +235,25 @@ export default function CoursesPage() {
               </div>
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">รุ่นรถที่กำหนด</label>
-                <div className="flex flex-wrap gap-2 mb-2">
-                  {form.target_car_model.split(',').map(m => m.trim()).filter(Boolean).map(m => (
-                    <span key={m} className="bg-ev7-50 border border-ev7-200 text-ev7-600 px-2 py-1 rounded flex items-center gap-1 text-sm">
-                      {m}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const current = form.target_car_model.split(',').map(x => x.trim()).filter(Boolean)
-                          setForm({ ...form, target_car_model: current.filter(x => x !== m).join(',') })
-                        }}
-                        className="hover:text-ev7-800"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={carInput}
-                    onChange={(e) => setCarInput(e.target.value)}
-                    className="input-field flex-1"
-                    placeholder="เช่น AION Y PLUS (พิมพ์หรือเลือกจากรายการ)"
-                    list="car-models-list"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        if (carInput.trim()) {
-                          const current = form.target_car_model.split(',').map(x => x.trim()).filter(Boolean)
-                          if (!current.includes(carInput.trim())) {
-                            setForm({ ...form, target_car_model: [...current, carInput.trim()].join(',') })
-                          }
-                          setCarInput('')
-                        }
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (carInput.trim()) {
-                        const current = form.target_car_model.split(',').map(x => x.trim()).filter(Boolean)
-                        if (!current.includes(carInput.trim())) {
-                          setForm({ ...form, target_car_model: [...current, carInput.trim()].join(',') })
-                        }
-                        setCarInput('')
-                      }
-                    }}
-                    className="btn-secondary px-4 py-2"
-                  >
-                    เพิ่ม
-                  </button>
-                </div>
-                <datalist id="car-models-list">
-                  {carModels.map(m => <option key={m} value={m} />)}
-                </datalist>
+                <TagInput
+                  value={form.target_car_model}
+                  onChange={(v) => setForm({ ...form, target_car_model: v })}
+                  options={carModels}
+                  datalistId="car-models-list"
+                  placeholder="เช่น AION Y PLUS (พิมพ์หรือเลือกจากรายการ)"
+                />
                 <p className="text-xs text-gray-500 mt-2">เว้นว่างไว้หากให้เห็นทุกรุ่น (สามารถเพิ่มได้หลายรุ่น)</p>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">โครงการที่กำหนด</label>
+                <TagInput
+                  value={form.target_project_type}
+                  onChange={(v) => setForm({ ...form, target_project_type: v })}
+                  options={projectTypes}
+                  datalistId="project-types-list"
+                  placeholder="เช่น EV7 (พิมพ์หรือเลือกจากรายการ)"
+                />
+                <p className="text-xs text-gray-500 mt-2">เว้นว่างไว้หากให้เห็นทุกโครงการ (สามารถเพิ่มได้หลายโครงการ)</p>
               </div>
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">คะแนนผ่าน (%)</label>

@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx'
 
 interface PreviewRow {
   case_id: string
+  project_type: string
   full_name: string
   national_id: string
   date_of_birth: string
@@ -15,6 +16,12 @@ interface PreviewRow {
   valid: boolean
   error?: string
 }
+
+/**
+ * หัวคอลัมน์โครงการที่รองรับ — ไฟล์จากระบบสัญญาใช้ชื่อไม่ตรงกันทุกครั้ง
+ * ตัวแรกที่มีค่าไม่ว่างจะถูกใช้
+ */
+const PROJECT_HEADERS = ['โครงการ', 'ประเภทโครงการ', 'Project', 'Project Type']
 
 interface ImportResult {
   success: number
@@ -56,6 +63,7 @@ export default function ImportPage() {
         }
 
         const case_id = String(row['Case ID'] || '').trim()
+        const project_type = PROJECT_HEADERS.map(h => String(row[h] ?? '').trim()).find(Boolean) || ''
         const full_name = String(row['ชื่อ (ผู้สมัคร)'] || '').trim()
         const national_id = String(row['หมายเลขบัตรประชาชน (ผู้สมัคร)'] || '').replace(/\D/g, '').trim()
         const dob = row['วันเดือนปีเกิด (พ.ศ.)'] || ''
@@ -107,7 +115,7 @@ export default function ImportPage() {
         else if (national_id.length !== 13) { valid = false; error = 'เลขบัตรไม่ครบ 13 หลัก' }
         else if (!date_of_birth || isNaN(Date.parse(date_of_birth))) { valid = false; error = 'วันเกิดไม่ถูกต้อง' }
 
-        rows.push({ case_id, full_name, national_id, date_of_birth, phone, car_model, valid, error })
+        rows.push({ case_id, project_type, full_name, national_id, date_of_birth, phone, car_model, valid, error })
       }
 
       setSkippedCount(skipped)
@@ -197,6 +205,7 @@ export default function ImportPage() {
                 <tr>
                   <th>#</th>
                   <th>Case ID</th>
+                  <th>โครงการ</th>
                   <th>ชื่อ</th>
                   <th>เลขบัตร</th>
                   <th>วันเกิด</th>
@@ -210,6 +219,13 @@ export default function ImportPage() {
                   <tr key={i} className={!row.valid ? 'bg-red-50' : ''}>
                     <td className="text-sm text-gray-400">{i + 1}</td>
                     <td className="font-mono text-sm font-semibold text-ev7-600">{row.case_id || '-'}</td>
+                    <td>
+                      {row.project_type ? (
+                        <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs font-semibold">{row.project_type}</span>
+                      ) : (
+                        <span className="text-gray-400 text-sm">-</span>
+                      )}
+                    </td>
                     <td className="font-medium">{row.full_name || '-'}</td>
                     <td className="font-mono text-sm">{row.national_id || '-'}</td>
                     <td className="text-sm">{row.date_of_birth || '-'}</td>

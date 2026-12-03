@@ -34,12 +34,14 @@ export async function POST(request: NextRequest) {
           date_of_birth: new Date(d.date_of_birth),
           phone: d.phone || null,
           car_model: d.car_model || null,
+          project_type: d.project_type || null,
         },
       })
       success++
-    } catch (err: any) {
+    } catch (err) {
       failed++
-      errors.push({ row: i + 1, error: err.message || 'Unknown error' })
+      console.error(`[admin/drivers/import] แถวที่ ${i + 1} ล้มเหลว:`, err)
+      errors.push({ row: i + 1, error: 'บันทึกแถวนี้ไม่สำเร็จ' })
     }
   }
 

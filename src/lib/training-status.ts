@@ -12,11 +12,18 @@ export type TrainingStatus =
   | 'IN_PROGRESS'         // เริ่มแล้วแต่ยังไม่ครบ
   | 'NOT_STARTED'         // ยังไม่เริ่มเลย
   | 'REVOKED'             // เคยผ่านแต่ certificate ถูกเพิกถอน
-  | 'NO_COURSE_ASSIGNED'  // ไม่มีหลักสูตรบังคับที่ตรงกับรุ่นรถของคนขับ
+  | 'NO_COURSE_ASSIGNED'  // ไม่มีหลักสูตรบังคับที่ตรงกับรุ่นรถ/โครงการของคนขับ
 
 export interface DriverRef {
   id: string
   car_model: string | null
+  project_type: string | null
+}
+
+/** หลักสูตรเท่าที่ต้องใช้ตัดสินว่าใช้กับคนขับคนไหน */
+export interface CourseTarget {
+  target_car_model: string | null
+  target_project_type: string | null
 }
 
 export interface TrainingStatusResult {
@@ -40,21 +47,76 @@ export interface TrainingStatusResult {
 }
 
 /**
- * หลักสูตรนี้ใช้กับคนขับคนนี้ไหม
- * target_car_model เก็บเป็น string คั่นด้วย comma — ว่าง = ใช้กับทุกคน
+ * เทียบค่าของคนขับกับรายการเป้าหมายของหลักสูตร
+ *
+ * เป้าหมายเก็บเป็น string คั่นด้วย comma — ว่าง = ใช้กับทุกคน
+ * เทียบแบบตัดช่องว่างหัวท้ายและไม่สนตัวพิมพ์ เพราะค่าทั้งสองฝั่งมาจากการพิมพ์มือ
+ * (admin กรอกในฟอร์มหลักสูตร) และจากระบบภายนอก/ไฟล์ Excel ซึ่งมักมีช่องว่างติดมา
  */
-export function matchesCarModel(targetCarModel: string | null, carModel: string | null): boolean {
-  if (!targetCarModel) return true
-  const targets = targetCarModel.split(',').map(s => s.trim()).filter(Boolean)
+function matchesTarget(target: string | null, value: string | null): boolean {
+  if (!target) return true
+  const targets = target
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean)
   if (targets.length === 0) return true
-  return carModel ? targets.includes(carModel) : false
+  const normalized = value?.trim().toLowerCase()
+  return normalized ? targets.includes(normalized) : false
+}
+
+/**
+ * จัดรูปค่าเป้าหมายก่อนบันทึก — ตัดช่องว่างหัวท้ายของแต่ละตัว ทิ้งตัวว่างและตัวซ้ำ
+ * คืน null เมื่อไม่เหลืออะไร เพื่อให้ "ไม่จำกัด" เก็บเป็น null เสมอ ไม่ใช่สตริงว่าง
+ */
+export function normalizeTargetList(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const seen = new Set<string>()
+  const items: string[] = []
+  for (const raw of value.split(',')) {
+    const item = raw.trim()
+    if (!item) continue
+    const key = item.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    items.push(item)
+  }
+  return items.length > 0 ? items.join(',') : null
+}
+
+/** หลักสูตรนี้ตรงกับรุ่นรถของคนขับไหม — ว่าง = ทุกรุ่น */
+export function matchesCarModel(targetCarModel: string | null, carModel: string | null): boolean {
+  return matchesTarget(targetCarModel, carModel)
+}
+
+/** หลักสูตรนี้ตรงกับโครงการของคนขับไหม — ว่าง = ทุกโครงการ */
+export function matchesProjectType(
+  targetProjectType: string | null,
+  projectType: string | null
+): boolean {
+  return matchesTarget(targetProjectType, projectType)
+}
+
+/**
+ * หลักสูตรนี้ใช้กับคนขับคนนี้ไหม
+ *
+ * ต้องตรงทั้งรุ่นรถและโครงการ (AND) — ช่องไหนเว้นว่างไว้ถือว่าไม่จำกัดช่องนั้น
+ * หลักสูตรที่ไม่ระบุทั้งสองช่องจึงยังใช้กับคนขับทุกคนเหมือนเดิม
+ */
+export function courseMatchesDriver(
+  course: CourseTarget,
+  driver: { car_model: string | null; project_type: string | null }
+): boolean {
+  return (
+    matchesCarModel(course.target_car_model, driver.car_model) &&
+    matchesProjectType(course.target_project_type, driver.project_type)
+  )
 }
 
 /**
  * ผ่านหลักสูตรบังคับครบทุกตัวแล้วหรือยัง (ยังไม่สนใจว่ามี certificate หรือไม่)
  *
  * ให้ผลเหมือน `mandatoryCourses.every(...)` ของโค้ดเดิมทุกประการ รวมถึงกรณี
- * ที่ไม่มีหลักสูตรบังคับตรงรุ่นรถเลย ซึ่ง .every() บน array ว่างคืน true
+ * ที่ไม่มีหลักสูตรบังคับตรงรุ่นรถ/โครงการเลย ซึ่ง .every() บน array ว่างคืน true
  * — ห้ามเพิ่มเงื่อนไข required_total > 0 ตรงนี้ เพราะจะเปลี่ยนเกณฑ์การออก
  * certificate ของระบบเดิม (สถานะ NO_COURSE_ASSIGNED ที่ API รายงาน
  * คำนวณแยกใน getTrainingStatusMany ไม่เกี่ยวกับฟังก์ชันนี้)
@@ -77,7 +139,7 @@ export async function getTrainingStatusMany(
   const [mandatoryCourses, attempts, certificates, startedProgress] = await Promise.all([
     prisma.course.findMany({
       where: { is_active: true, is_mandatory: true },
-      select: { id: true, title: true, target_car_model: true },
+      select: { id: true, title: true, target_car_model: true, target_project_type: true },
       orderBy: { order_num: 'asc' },
     }),
     prisma.courseAttempt.findMany({
@@ -120,7 +182,7 @@ export async function getTrainingStatusMany(
   const hasStepProgress = new Set(startedProgress.map(p => p.driver_id))
 
   for (const driver of drivers) {
-    const mandatory = mandatoryCourses.filter(c => matchesCarModel(c.target_car_model, driver.car_model))
+    const mandatory = mandatoryCourses.filter(c => courseMatchesDriver(c, driver))
     const driverAttempts = attemptsByDriver.get(driver.id) ?? []
     const passedCourseIds = new Set(driverAttempts.filter(a => a.passed).map(a => a.course_id))
     const pending = mandatory
@@ -174,7 +236,7 @@ export async function getTrainingStatusMany(
 export async function getTrainingStatus(driverId: string): Promise<TrainingStatusResult | null> {
   const driver = await prisma.driver.findUnique({
     where: { id: driverId },
-    select: { id: true, car_model: true },
+    select: { id: true, car_model: true, project_type: true },
   })
   if (!driver) return null
 

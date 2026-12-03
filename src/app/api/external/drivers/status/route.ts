@@ -119,12 +119,13 @@ export async function POST(request: NextRequest) {
       case_id: true,
       full_name: true,
       car_model: true,
+      project_type: true,
       status: true,
     },
   })
 
   const statusMap = await getTrainingStatusMany(
-    drivers.map(d => ({ id: d.id, car_model: d.car_model }))
+    drivers.map(d => ({ id: d.id, car_model: d.car_model, project_type: d.project_type }))
   )
   const driverByNationalId = new Map(drivers.map(d => [d.national_id, d]))
 

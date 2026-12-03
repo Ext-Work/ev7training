@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { normalizeTargetList } from '@/lib/training-status'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,10 +19,8 @@ export async function GET(
           _count: { select: { progress: true } },
         },
       },
-      attempts: {
-        include: { driver: true },
-        orderBy: { created_at: 'desc' },
-      },
+      // รายชื่อผู้เข้าอบรมย้ายไปที่ GET /api/admin/courses/[id]/attendees
+      // ซึ่งแบ่งหน้าและมาสก์เลขบัตรแล้ว หน้านี้ใช้แค่จำนวนรวมจาก _count
       _count: {
         select: { attempts: true },
       },
@@ -41,7 +40,7 @@ export async function PUT(
 ) {
   const { id } = await params
   const body = await request.json()
-  const { title, description, pass_score, is_active, target_car_model, is_mandatory } = body
+  const { title, description, pass_score, is_active, target_car_model, target_project_type, is_mandatory } = body
 
   const course = await prisma.course.update({
     where: { id },
@@ -51,7 +50,12 @@ export async function PUT(
       ...(pass_score !== undefined && { pass_score }),
       ...(is_active !== undefined && { is_active }),
       ...(is_mandatory !== undefined && { is_mandatory }),
-      ...(target_car_model !== undefined && { target_car_model: target_car_model || null }),
+      ...(target_car_model !== undefined && {
+        target_car_model: normalizeTargetList(target_car_model),
+      }),
+      ...(target_project_type !== undefined && {
+        target_project_type: normalizeTargetList(target_project_type),
+      }),
     },
   })
 
