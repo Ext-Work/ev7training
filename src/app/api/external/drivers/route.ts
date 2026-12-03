@@ -128,9 +128,12 @@ export async function POST(request: NextRequest) {
         },
       })
       created++
-    } catch (err: any) {
+    } catch (err) {
       failed++
-      errors.push({ index: i, national_id: d.national_id, error: err.message || 'Unknown error' })
+      // ข้อความ validation ด้านบนยังเหมือนเดิม เปลี่ยนเฉพาะ error ที่ไม่คาดคิด
+      // ไม่ส่งรายละเอียดภายในออกไปให้ระบบภายนอก
+      console.error(`[external/drivers] รายการที่ ${i} ล้มเหลว:`, err)
+      errors.push({ index: i, national_id: d.national_id, error: 'Failed to create driver' })
     }
   }
 

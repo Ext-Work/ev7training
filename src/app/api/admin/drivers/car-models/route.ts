@@ -10,7 +10,9 @@ export async function GET() {
     })
     const uniqueModels = models.map(m => m.car_model).filter(Boolean)
     return NextResponse.json({ models: uniqueModels })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (err) {
+    // ไม่ส่งข้อความจาก Prisma กลับไปให้ client เพราะเปิดเผยชื่อโมเดลและรูป query
+    console.error('[admin/drivers/car-models]', err)
+    return NextResponse.json({ error: 'ดึงรายการรุ่นรถไม่สำเร็จ' }, { status: 500 })
   }
 }

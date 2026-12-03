@@ -25,9 +25,9 @@ export async function DELETE(
     ])
 
     return NextResponse.json({ success: true })
-  } catch (err: any) {
-    console.error('Delete driver error:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (err) {
+    console.error('[admin/drivers/:id] ลบคนขับไม่สำเร็จ:', err)
+    return NextResponse.json({ error: 'ลบข้อมูลคนขับไม่สำเร็จ' }, { status: 500 })
   }
 }
 
@@ -69,8 +69,8 @@ export async function PUT(
     })
 
     return NextResponse.json(updated)
-  } catch (err: any) {
-    console.error('Update driver error:', err)
-    return NextResponse.json({ error: err.message || 'Error updating driver' }, { status: 500 })
+  } catch (err) {
+    console.error('[admin/drivers/:id] แก้ไขคนขับไม่สำเร็จ:', err)
+    return NextResponse.json({ error: 'แก้ไขข้อมูลคนขับไม่สำเร็จ' }, { status: 500 })
   }
 }
