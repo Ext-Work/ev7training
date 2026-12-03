@@ -32,14 +32,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Already passed' }, { status: 400 })
   }
 
-  // Fetch questions and check answers
-  const questionIds = Object.keys(answers)
+  // จำนวนข้อที่ต้องทำตัดสินจากฝั่ง server
+  //
+  // ของเดิมหารด้วยจำนวนข้อที่ client ส่งมา ส่งคำตอบข้อเดียวที่ถูกจึงได้ 100%
+  // ที่นี่ไม่ได้เก็บไว้ว่าสุ่มข้อไหนให้ใคร จึงยึด "จำนวนข้อที่ตั้งไว้" เป็นเกณฑ์
+  // แต่ต้องไม่เกินจำนวนข้อที่เปิดใช้งานจริง ไม่งั้นคนตอบครบทุกข้อที่เห็นจะสอบตกยกแผง
+  const activeCount = await prisma.question.count({ where: { is_active: true } })
+  const requiredCount = Math.min(quizConfig?.num_questions || 10, activeCount)
+
+  if (requiredCount === 0) {
+    return NextResponse.json({ error: 'ยังไม่มีข้อสอบที่เปิดใช้งาน' }, { status: 400 })
+  }
+
+  // นับเฉพาะคำตอบของข้อที่ยังเปิดใช้งาน
   const questions = await prisma.question.findMany({
-    where: { id: { in: questionIds } },
+    where: { id: { in: Object.keys(answers) }, is_active: true },
   })
 
+  if (questions.length < requiredCount) {
+    return NextResponse.json(
+      { error: `ต้องตอบให้ครบทุกข้อ (ตอบแล้ว ${questions.length} จาก ${requiredCount} ข้อ)` },
+      { status: 400 }
+    )
+  }
+
+  // ถ้าส่งมาเกิน ใช้แค่เท่าที่ต้องทำ จะได้ไม่ถ่วงคะแนนด้วยข้อส่วนเกิน
+  const scored = questions.slice(0, requiredCount)
+
   let correct = 0
-  const detailedAnswers = questions.map(q => {
+  const detailedAnswers = scored.map(q => {
     const selected = answers[q.id]
     const isCorrect = selected === q.correct_answer
     if (isCorrect) correct++
@@ -51,7 +72,7 @@ export async function POST(request: NextRequest) {
     }
   })
 
-  const score = questions.length > 0 ? (correct / questions.length) * 100 : 0
+  const score = (correct / requiredCount) * 100
   const passed = score >= (quizConfig?.pass_score || 80)
   const attemptNo = existingAttempts + 1
 

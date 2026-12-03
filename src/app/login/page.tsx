@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import PasswordInput from '@/components/ui/PasswordInput'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -24,38 +25,36 @@ export default function LoginPage() {
       return
     }
 
-    let isoDate = ''
-    let isPassword = false
-
     if (!dob) {
-      setError('กรุณากรอกรหัสผ่าน หรือ วันเดือนปีเกิด')
+      setError('กรุณากรอกวันเดือนปีเกิด')
       setLoading(false)
       return
     }
 
-    if (/^\d{8}$/.test(dob)) {
-      // Parse ddmmyyyy Buddhist Era -> yyyy-mm-dd Christian Era
-      const dd = dob.slice(0, 2)
-      const mm = dob.slice(2, 4)
-      const buddhistYear = parseInt(dob.slice(4, 8), 10)
-      const christianYear = buddhistYear - 543
-      isoDate = `${christianYear}-${mm}-${dd}`
+    // คนขับยืนยันตัวตนด้วยวันเดือนปีเกิดอย่างเดียว ไม่มีรหัสผ่านในระบบ
+    if (!/^\d{8}$/.test(dob)) {
+      setError('กรอกวันเดือนปีเกิดเป็นตัวเลข 8 หลัก วว/ดด/ปปปป ปี พ.ศ. เช่น 15032528')
+      setLoading(false)
+      return
+    }
 
-      // Validate date
-      const parsed = new Date(isoDate)
-      if (isNaN(parsed.getTime()) || parsed.toISOString().split('T')[0] !== isoDate) {
-        setError('วันเดือนปีเกิดไม่ถูกต้อง')
-        setLoading(false)
-        return
-      }
-    } else {
-      isPassword = true
+    // แปลง ddmmyyyy พ.ศ. -> yyyy-mm-dd ค.ศ.
+    const dd = dob.slice(0, 2)
+    const mm = dob.slice(2, 4)
+    const buddhistYear = parseInt(dob.slice(4, 8), 10)
+    const isoDate = `${buddhistYear - 543}-${mm}-${dd}`
+
+    const parsed = new Date(isoDate)
+    if (isNaN(parsed.getTime()) || parsed.toISOString().split('T')[0] !== isoDate) {
+      setError('วันเดือนปีเกิดไม่ถูกต้อง')
+      setLoading(false)
+      return
     }
 
     try {
       const result = await signIn('driver-login', {
         national_id: nationalId,
-        ...(isPassword ? { password: dob } : { date_of_birth: isoDate }),
+        date_of_birth: isoDate,
         redirect: false,
       })
 
@@ -122,8 +121,7 @@ export default function LoginPage() {
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 รหัสผ่าน / วันเดือนปีเกิด (พ.ศ.)
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 placeholder="รหัสผ่าน หรือ วันเดือนปีเกิด"
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}

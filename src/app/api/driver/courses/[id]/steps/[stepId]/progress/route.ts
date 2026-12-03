@@ -17,12 +17,35 @@ export async function POST(
   const { id: courseId, stepId } = await params
   const driverId = session.user.id
   const body = await request.json()
-  const { max_watched_time, total_duration, completed } = body
 
   const step = await prisma.courseStep.findUnique({ where: { id: stepId } })
   if (!step || step.step_type !== 'VIDEO') {
     return NextResponse.json({ error: 'Invalid step' }, { status: 400 })
   }
+  // ขั้นตอนต้องเป็นของหลักสูตรที่ส่งมาจริง กันการเอา stepId ของหลักสูตรอื่นมาสวม
+  if (step.course_id !== courseId) {
+    return NextResponse.json({ error: 'Step does not belong to this course' }, { status: 400 })
+  }
+
+  const existing = await prisma.courseStepProgress.findUnique({
+    where: { driver_id_step_id: { driver_id: driverId, step_id: stepId } },
+  })
+
+  const duration = Number(body.total_duration) || 0
+  const incomingWatched = Number(body.max_watched_time) || 0
+
+  // เวลาที่ดูต้องไม่ถอยหลังและต้องไม่เกินความยาววิดีโอ
+  const watched = Math.min(
+    Math.max(incomingWatched, existing?.max_watched_time ?? 0),
+    duration > 0 ? duration : incomingWatched
+  )
+
+  // ห้ามเชื่อ completed ที่ client ส่งมา ต้องคำนวณเองจากสัดส่วนที่ดู
+  // ของเดิมรับ completed ตรง ๆ จึงส่ง {"completed": true} ครั้งเดียวก็ผ่านทั้งขั้นตอน
+  // โดยไม่ต้องเปิดวิดีโอเลย แล้วไหลไปออกใบรับรองต่อ
+  const requiredPercent = step.video_required_percentage ?? 95
+  const watchedPercent = duration > 0 ? (watched / duration) * 100 : 0
+  const isCompleted = (existing?.completed ?? false) || watchedPercent >= requiredPercent
 
   const progress = await prisma.courseStepProgress.upsert({
     where: {
@@ -31,14 +54,14 @@ export async function POST(
     create: {
       driver_id: driverId,
       step_id: stepId,
-      max_watched_time: max_watched_time || 0,
-      total_duration: total_duration || 0,
-      completed: completed || false,
+      max_watched_time: watched,
+      total_duration: duration,
+      completed: isCompleted,
     },
     update: {
-      max_watched_time: max_watched_time || undefined,
-      total_duration: total_duration || undefined,
-      completed: completed || undefined,
+      max_watched_time: watched,
+      total_duration: duration || undefined,
+      completed: isCompleted,
     },
   })
 
@@ -58,11 +81,11 @@ export async function POST(
     data: { onboarding_status: 'WATCHING' }
   })
 
-  if (completed) {
+  if (isCompleted) {
     await checkCourseCompletion(courseId, driverId, 100)
   }
 
-  return NextResponse.json(progress)
+  return NextResponse.json({ ...progress, required_percent: requiredPercent, watched_percent: Math.round(watchedPercent) })
 }
 
 // PUT = submit quiz answers
@@ -88,12 +111,43 @@ export async function PUT(
   if (!step || step.step_type !== 'QUIZ') {
     return NextResponse.json({ error: 'Invalid step' }, { status: 400 })
   }
+  if (step.course_id !== courseId) {
+    return NextResponse.json({ error: 'Step does not belong to this course' }, { status: 400 })
+  }
 
-  // Get the questions for this step from master
-  const questionIds = Object.keys(answers)
+  // ชุดข้อสอบของขั้นตอนนี้ตัดสินจากฝั่ง server เท่านั้น
+  //
+  // ของเดิมใช้ Object.keys(answers) ที่ client ส่งมาเป็นทั้งตัวตั้งและตัวหาร
+  // ส่งคำตอบมาข้อเดียวที่ตอบถูกจึงได้ 100% ทันที และยังส่ง id ของข้อที่ไม่ได้
+  // อยู่ในแบบทดสอบนี้มาได้ด้วย
+  const assignedIds: string[] = Array.isArray(step.question_ids)
+    ? (step.question_ids as string[])
+    : typeof step.question_ids === 'string'
+      ? JSON.parse(step.question_ids)
+      : []
+
+  if (assignedIds.length === 0) {
+    return NextResponse.json({ error: 'แบบทดสอบนี้ยังไม่ได้กำหนดข้อสอบ' }, { status: 400 })
+  }
+
+  // นับเฉพาะข้อที่ยังเปิดใช้งาน เพราะหน้าเว็บก็ได้รับเฉพาะข้อที่ active เหมือนกัน
+  // ถ้าหารด้วย assignedIds.length ตรง ๆ คนที่ตอบครบทุกข้อที่เห็นจะสอบตกทันที
+  // เมื่อแอดมินปิดใช้งานข้อสอบบางข้อ
   const questions = await prisma.question.findMany({
-    where: { id: { in: questionIds } },
+    where: { id: { in: assignedIds }, is_active: true },
   })
+
+  if (questions.length === 0) {
+    return NextResponse.json({ error: 'ไม่พบข้อสอบที่เปิดใช้งานสำหรับแบบทดสอบนี้' }, { status: 400 })
+  }
+
+  const answeredAssigned = questions.filter(q => answers[q.id] !== undefined)
+  if (answeredAssigned.length < questions.length) {
+    return NextResponse.json(
+      { error: `ต้องตอบให้ครบทุกข้อ (ตอบแล้ว ${answeredAssigned.length} จาก ${questions.length} ข้อ)` },
+      { status: 400 }
+    )
+  }
 
   let correct = 0
   const detailedAnswers = questions.map(q => {
@@ -108,7 +162,7 @@ export async function PUT(
     }
   })
 
-  const score = questions.length > 0 ? (correct / questions.length) * 100 : 0
+  const score = (correct / questions.length) * 100
   
   // get course to find its pass_score
   const course = await prisma.course.findUnique({ where: { id: courseId } })
