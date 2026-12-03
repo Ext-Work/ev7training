@@ -215,6 +215,7 @@ export default function QuizManagementPage() {
                   value={form.question_text}
                   onChange={(e) => setForm({ ...form, question_text: e.target.value })}
                   className="input-field min-h-[80px]"
+                  placeholder="พิมพ์คำถามที่ต้องการให้คนขับตอบ"
                   rows={3}
                 />
               </div>
@@ -235,6 +236,7 @@ export default function QuizManagementPage() {
                         setForm({ ...form, options: newOpts })
                       }}
                       className="input-field flex-1"
+                      placeholder={`คำตอบของตัวเลือก ${String.fromCharCode(65 + i)}`}
                     />
                     <button
                       type="button"

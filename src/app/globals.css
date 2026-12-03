@@ -136,6 +136,18 @@
     box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
   }
 
+  /*
+   * ช่องที่ตั้งใจให้ "ค่าที่กรอก" เป็น monospace (Case ID, เลขบัตร, รหัสผ่าน)
+   * ยังคง monospace เหมือนเดิม แต่ข้อความ placeholder ให้ใช้ฟอนต์หลักของระบบ
+   *
+   * เพราะฟอนต์ monospace ไม่มีตัวอักษรไทย เบราว์เซอร์จึงไปหยิบฟอนต์ไทยของเครื่อง
+   * มาแทนทีละตัว ทำให้ placeholder ภาษาไทยตัวห่างและหน้าตาไม่เข้ากับที่อื่นในระบบ
+   */
+  .font-mono::placeholder {
+    font-family: var(--font-sans);
+    letter-spacing: normal;
+  }
+
   .stat-card {
     background: white;
     border-radius: 1rem;
@@ -250,6 +262,21 @@
 
   .table-container tr:hover td {
     background: #f9fafb;
+  }
+
+  /*
+   * ตารางที่ไม่ตัดคำลงบรรทัดใหม่ — แต่ละคอลัมน์กว้างพอดีเนื้อหา
+   * ถ้ารวมแล้วกว้างเกินจอ ให้เลื่อนแนวนอนใน .table-container แทน
+   * (width: max-content ทำให้ตารางยืดตามเนื้อหา, min-width: 100% กันตารางแคบกว่ากรอบ)
+   */
+  .table-container.table-nowrap table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .table-container.table-nowrap th,
+  .table-container.table-nowrap td {
+    white-space: nowrap;
   }
 
   .modal-overlay {

@@ -64,8 +64,14 @@ export default function DriverLayout({ children }: { children: React.ReactNode }
       </header>
 
       <div className="flex">
-        {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:min-h-screen bg-white border-r border-gray-100 p-6">
+        {/*
+          แถบเมนูฝั่งคนขับตรึงอยู่กับที่เหมือนฝั่งแอดมิน
+          h-screen + sticky + self-start = สูงเท่าจอพอดีและไม่เลื่อนตามเนื้อหา
+          ของเดิมใช้ min-h-screen แถบจึงยืดสูงเท่าหน้าทั้งหน้า ชื่อผู้ใช้กับปุ่ม
+          ออกจากระบบที่อยู่ก้นแถบเลยหลุดพ้นจอไปเมื่อหน้ายาว
+          overflow-y-auto กันกรณีจอเตี้ยจนเมนูล้น ให้เลื่อนในแถบเองแทนที่จะโดนตัด
+        */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:h-screen lg:sticky lg:top-0 lg:self-start lg:overflow-y-auto bg-white border-r border-gray-100 p-6">
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl gradient-bg flex items-center justify-center">
               <Car className="w-6 h-6 text-white" />
@@ -114,7 +120,7 @@ export default function DriverLayout({ children }: { children: React.ReactNode }
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-h-screen">
+        <main className="flex-1 min-w-0 min-h-screen">
           <div className="p-4 lg:p-8 max-w-5xl mx-auto">
             {children}
           </div>
