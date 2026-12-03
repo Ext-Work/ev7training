@@ -12,25 +12,57 @@ model Admin {
   password_hash String
   name          String
   role          AdminRole @default(ADMIN)
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+
+  status               AdminStatus @default(ACTIVE)
+  last_login_at        DateTime?
+  password_changed_at  DateTime    @default(now())
+  must_change_password Boolean     @default(false)
+  created_by           String?
+  deleted_at           DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
   @@map("admins")
 }
 
+model AdminSecurityConfig {
+  id                    String   @id @default("default")
+  password_max_age_days Int      @default(90)
+  updated_at            DateTime @updatedAt
+
+  @@map("admin_security_config")
+}
+
+model AdminAuditLog {
+  id              String   @id @default(cuid())
+  actor_id        String
+  actor_username  String
+  action          String
+  target_id       String?
+  target_username String?
+  detail          Json?
+  ip_address      String?
+  created_at      DateTime @default(now())
+
+  @@index([created_at])
+  @@index([target_id])
+  @@map("admin_audit_logs")
+}
+
 model Driver {
-  id                String           @id @default(cuid())
+  id                String               @id @default(cuid())
   case_id           String?
   full_name         String
-  national_id       String           @unique
+  national_id       String               @unique
   date_of_birth     DateTime
   phone             String?
   car_model         String?
-  status            DriverStatus     @default(ACTIVE)
-  onboarding_status OnboardingStatus @default(NOT_STARTED)
+  status            DriverStatus         @default(ACTIVE)
+  onboarding_status OnboardingStatus     @default(NOT_STARTED)
   project_type      String?
-  created_at        DateTime         @default(now())
-  updated_at        DateTime         @updatedAt
+  created_at        DateTime             @default(now())
+  updated_at        DateTime             @updatedAt
   certificates      Certificate[]
   quiz_attempts     QuizAttempt[]
   video_progress    VideoProgress[]
@@ -123,66 +155,67 @@ model Certificate {
 }
 
 model Course {
-  id               String   @id @default(cuid())
-  title            String
-  description      String?  @db.Text
-  pass_score       Int      @default(80)
-  target_car_model String?
-  is_active        Boolean  @default(true)
-  is_mandatory     Boolean  @default(true)
-  order_num        Int      @default(0)
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  title               String
+  description         String?  @db.Text
+  pass_score          Int      @default(80)
+  target_car_model    String?
+  target_project_type String?
+  is_active           Boolean  @default(true)
+  is_mandatory        Boolean  @default(true)
+  order_num           Int      @default(0)
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
 
-  steps            CourseStep[]
-  attempts         CourseAttempt[]
+  steps    CourseStep[]
+  attempts CourseAttempt[]
 
   @@map("courses")
 }
 
 model CourseStep {
-  id                        String   @id @default(cuid())
-  course_id                 String
-  title                     String
-  step_type                 StepType
-  order_num                 Int      @default(0)
-  is_required               Boolean  @default(true)
-  
+  id          String   @id @default(cuid())
+  course_id   String
+  title       String
+  step_type   StepType
+  order_num   Int      @default(0)
+  is_required Boolean  @default(true)
+
   // For VIDEO step
   video_url                 String?
   video_required_percentage Int?
 
   // For QUIZ step
-  num_questions             Int?
-  question_ids              Json?
+  num_questions Int?
+  question_ids  Json?
 
-  created_at                DateTime @default(now())
-  updated_at                DateTime @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  course                    Course               @relation(fields: [course_id], references: [id], onDelete: Cascade)
-  progress                  CourseStepProgress[]
+  course   Course               @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  progress CourseStepProgress[]
 
   @@index([course_id])
   @@map("course_steps")
 }
 
 model CourseStepProgress {
-  id               String   @id @default(cuid())
-  driver_id        String
-  step_id          String
-  completed        Boolean  @default(false)
-  
+  id        String  @id @default(cuid())
+  driver_id String
+  step_id   String
+  completed Boolean @default(false)
+
   // For VIDEO step
   max_watched_time Float?
   total_duration   Float?
-  
+
   // For QUIZ step
-  score            Float?
+  score Float?
 
-  updated_at       DateTime @updatedAt
+  updated_at DateTime @updatedAt
 
-  driver           Driver     @relation(fields: [driver_id], references: [id], onDelete: Cascade)
-  step             CourseStep @relation(fields: [step_id], references: [id], onDelete: Cascade)
+  driver Driver     @relation(fields: [driver_id], references: [id], onDelete: Cascade)
+  step   CourseStep @relation(fields: [step_id], references: [id], onDelete: Cascade)
 
   @@unique([driver_id, step_id])
   @@index([step_id])
@@ -198,26 +231,25 @@ model CourseAttempt {
   completed_at DateTime?
   created_at   DateTime  @default(now())
 
-  driver       Driver    @relation(fields: [driver_id], references: [id], onDelete: Cascade)
-  course       Course    @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  driver Driver @relation(fields: [driver_id], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [course_id], references: [id], onDelete: Cascade)
 
   @@index([driver_id, course_id])
   @@map("course_attempts")
 }
 
-
 model ExternalApiLog {
-  id             String   @id @default(cuid())
-  endpoint       String
-  method         String   @default("POST")
-  request_body   Json
-  response_body  Json?
-  status_code    Int
-  ip_address     String?
-  api_key_used   String?
-  created_count  Int      @default(0)
-  failed_count   Int      @default(0)
-  created_at     DateTime @default(now())
+  id            String   @id @default(cuid())
+  endpoint      String
+  method        String   @default("POST")
+  request_body  Json
+  response_body Json?
+  status_code   Int
+  ip_address    String?
+  api_key_used  String?
+  created_count Int      @default(0)
+  failed_count  Int      @default(0)
+  created_at    DateTime @default(now())
 
   @@index([endpoint, created_at])
   @@map("external_api_logs")
@@ -247,4 +279,9 @@ enum CertificateStatus {
 enum AdminRole {
   SUPER_ADMIN
   ADMIN
+}
+
+enum AdminStatus {
+  ACTIVE
+  SUSPENDED
 }

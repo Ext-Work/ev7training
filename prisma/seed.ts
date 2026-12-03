@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 import bcrypt from 'bcryptjs'
 import 'dotenv/config'
+import { generateStrongPassword } from '../src/lib/password'
 
 const connectionString = process.env.DATABASE_URL!
 console.log('Connecting to:', connectionString.replace(/:[^:@]+@/, ':***@'))
@@ -15,18 +16,43 @@ async function main() {
   console.log('🌱 Seeding database...')
 
   // 1. Create default admin
-  const adminPassword = await bcrypt.hash('admin123', 10)
-  await prisma.admin.upsert({
-    where: { username: 'admin' },
-    update: {},
-    create: {
-      username: 'admin',
-      password_hash: adminPassword,
-      name: 'ผู้ดูแลระบบ',
-      role: 'SUPER_ADMIN',
-    },
-  })
-  console.log('✅ Admin created (admin / admin123)')
+  //
+  // ไม่ฝังรหัสผ่านไว้ในโค้ดอีกแล้ว เพราะไฟล์นี้อยู่ใน git ใครเปิด repo ได้ก็รู้รหัสแอดมิน
+  // ถ้าตั้ง SEED_ADMIN_PASSWORD ไว้จะใช้ค่านั้น ไม่งั้นระบบจะสุ่มให้แล้วพิมพ์ออกมาครั้งเดียว
+  const existingAdmin = await prisma.admin.findUnique({ where: { username: 'admin' } })
+
+  if (existingAdmin) {
+    console.log('ℹ️  มีบัญชี admin อยู่แล้ว — ไม่แตะรหัสผ่านเดิม')
+    console.log('   ถ้าลืมรหัส ให้ SUPER_ADMIN คนอื่นรีเซ็ตให้ หรือลบบัญชีแล้วรัน seed ใหม่')
+  } else {
+    const providedPassword = process.env.SEED_ADMIN_PASSWORD
+    const adminPassword = providedPassword || generateStrongPassword()
+
+    await prisma.admin.create({
+      data: {
+        username: 'admin',
+        password_hash: await bcrypt.hash(adminPassword, 10),
+        name: 'ผู้ดูแลระบบ',
+        role: 'SUPER_ADMIN',
+        // รหัสที่สุ่มให้ต้องถูกเปลี่ยนตอนล็อกอินครั้งแรก เจ้าของบัญชีจะได้เป็นคนเดียวที่รู้
+        must_change_password: !providedPassword,
+      },
+    })
+
+    console.log('')
+    console.log('✅ สร้างบัญชี admin แล้ว')
+    if (providedPassword) {
+      console.log('   ใช้รหัสจาก SEED_ADMIN_PASSWORD')
+    } else {
+      console.log('   ────────────────────────────────────────────')
+      console.log(`   ชื่อผู้ใช้ : admin`)
+      console.log(`   รหัสผ่าน  : ${adminPassword}`)
+      console.log('   ────────────────────────────────────────────')
+      console.log('   ⚠️  รหัสนี้แสดงครั้งเดียว บันทึกไว้ก่อนปิดหน้าต่าง')
+      console.log('   ระบบจะบังคับให้เปลี่ยนรหัสตอนเข้าสู่ระบบครั้งแรก')
+    }
+    console.log('')
+  }
 
   // 2. Create default video
   const video = await prisma.video.upsert({

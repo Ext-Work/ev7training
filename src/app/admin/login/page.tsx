@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import PasswordInput from '@/components/ui/PasswordInput'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -91,12 +92,11 @@ export default function AdminLoginPage() {
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 รหัสผ่าน
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="input-field"
+                autoComplete="current-password"
                 required
               />
             </div>

@@ -20,6 +20,36 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // แอดมินที่ต้องเปลี่ยนรหัสผ่าน ใช้งานอย่างอื่นไม่ได้จนกว่าจะเปลี่ยนเสร็จ
+  // (ธงนี้ตั้งตอนล็อกอิน ทั้งจากการรีเซ็ตโดย SUPER_ADMIN และจากรหัสที่หมดอายุ)
+  const sessionUser = session?.user as { role?: string; must_change_password?: boolean } | undefined
+  if (sessionUser?.role === 'admin' && sessionUser.must_change_password) {
+    const isChangePasswordRoute =
+      pathname === '/admin/change-password' || pathname === '/api/admin/change-password'
+    if (!isChangePasswordRoute) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json({ error: 'ต้องเปลี่ยนรหัสผ่านก่อนใช้งาน' }, { status: 403 })
+      }
+      if (pathname.startsWith('/admin')) {
+        return NextResponse.redirect(new URL('/admin/change-password', request.url))
+      }
+    }
+  }
+
+  // หน้าและ API จัดการผู้ใช้ เปิดให้เฉพาะ SUPER_ADMIN
+  // ต้องกันที่ชั้นนี้ด้วย ไม่ใช่แค่ซ่อนเมนูในหน้าจอ เพราะพิมพ์ URL ตรง ๆ ก็เข้าถึงได้
+  // (แต่ละ API route ยังต้องเช็กซ้ำเองอีกชั้น — proxy เป็นด่านแรกเท่านั้น)
+  if (pathname.startsWith('/admin/users') || pathname.startsWith('/api/admin/users')) {
+    const user = session?.user as { role?: string; admin_role?: string } | undefined
+    const isSuperAdmin = user?.role === 'admin' && user?.admin_role === 'SUPER_ADMIN'
+    if (!isSuperAdmin) {
+      return pathname.startsWith('/api/')
+        ? NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        : NextResponse.redirect(new URL('/admin', request.url))
+    }
+    return NextResponse.next()
+  }
+
   // Admin routes
   if (pathname.startsWith('/admin')) {
     if (!session || (session.user as { role?: string })?.role !== 'admin') {
