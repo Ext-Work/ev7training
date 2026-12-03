@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { maskNationalId, maskPhone } from '@/lib/utils'
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
@@ -46,7 +47,16 @@ export async function GET(request: NextRequest) {
 
   const totalPages = Math.ceil(total / limit)
 
-  return NextResponse.json({ drivers, pagination: { total, page, limit, totalPages } })
+  // ปิดข้อมูลอ่อนไหวตั้งแต่ฝั่ง server — ค่าเต็มไม่ออกไปอยู่ใน response ให้เปิดดูใน DevTools ได้
+  // ถ้าต้องใช้ค่าเต็ม (ฟอร์มแก้ไข) ให้เรียก GET /api/admin/drivers/[id]/full แยกต่างหาก
+  // การค้นหายังใช้เลขบัตรเต็มได้ตามปกติ เพราะค้นที่ฐานข้อมูลก่อนจะมาสก์
+  const safeDrivers = drivers.map(({ national_id, phone, ...rest }) => ({
+    ...rest,
+    national_id_masked: maskNationalId(national_id),
+    phone_masked: maskPhone(phone),
+  }))
+
+  return NextResponse.json({ drivers: safeDrivers, pagination: { total, page, limit, totalPages } })
 }
 
 export async function POST(request: NextRequest) {

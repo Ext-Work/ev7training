@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { maskNationalId, formatDate } from '@/lib/utils'
+import { maskNationalId, maskPhone, maskDateOfBirth, formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ArrowLeft, User, PlayCircle, ClipboardCheck, Award, Phone, Calendar, Hash, BookOpen, Briefcase, Car, FileText } from 'lucide-react'
 import DeleteDriverButton from './DeleteDriverButton'
@@ -71,17 +71,21 @@ export default async function DriverDetailPage({ params }: { params: Promise<{ i
                     Case ID: <span className="font-mono font-semibold text-ev7-600">{driver.case_id}</span>
                   </div>
                 )}
+                {/*
+                  เลขบัตร + วันเกิด = ชุดล็อกอินของคนขับ (ดู src/lib/auth.ts)
+                  จึงมาสก์ไว้ทั้งคู่ ค่าเต็มดูได้ในฟอร์มแก้ไขซึ่งดึงผ่าน endpoint แยก
+                */}
                 <div className="flex items-center gap-2 text-gray-500">
                   <Hash className="w-4 h-4" />
-                  <span className="font-mono">{driver.national_id}</span>
+                  <span className="font-mono">{maskNationalId(driver.national_id)}</span>
                 </div>
                 <div className="flex items-center gap-2 text-gray-500">
                   <Calendar className="w-4 h-4" />
-                  {formatDate(driver.date_of_birth)}
+                  {maskDateOfBirth(driver.date_of_birth)}
                 </div>
                 <div className="flex items-center gap-2 text-gray-500">
                   <Phone className="w-4 h-4" />
-                  {driver.phone || '-'}
+                  {maskPhone(driver.phone)}
                 </div>
                 <div className="flex items-center gap-2 text-gray-500">
                   <Car className="w-4 h-4" />
@@ -95,7 +99,7 @@ export default async function DriverDetailPage({ params }: { params: Promise<{ i
             </div>
           </div>
           <div className="flex flex-col gap-2 w-full sm:w-auto">
-            <EditDriverButton driver={driver} carModels={carModels} />
+            <EditDriverButton driverId={driver.id} carModels={carModels} />
             <DeleteDriverButton driverId={driver.id} />
           </div>
         </div>

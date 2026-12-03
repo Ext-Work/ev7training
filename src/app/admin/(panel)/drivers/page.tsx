@@ -3,13 +3,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Search, Plus, Upload, Filter, ChevronRight, Users } from 'lucide-react'
+import BuddhistDateInput from '@/components/ui/BuddhistDateInput'
 
 interface Driver {
   id: string
   case_id: string | null
   full_name: string
-  national_id: string
-  phone: string | null
+  national_id_masked: string
+  phone_masked: string
   car_model: string | null
   project_type: string | null
   status: string
@@ -57,6 +58,12 @@ export default function DriversPage() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     setAddError('')
+
+    if (!addForm.date_of_birth) {
+      setAddError('กรุณากรอกวันเกิดให้ถูกต้อง (วว/ดด/ปปปป ปี พ.ศ.)')
+      return
+    }
+
     setAddLoading(true)
     try {
       const res = await fetch('/api/admin/drivers', {
@@ -162,6 +169,7 @@ export default function DriversPage() {
             <thead>
               <tr>
                 <th>Case ID</th>
+                <th>โครงการ</th>
                 <th>ชื่อ-นามสกุล</th>
                 <th className="hidden sm:table-cell">เลขบัตรประชาชน</th>
                 <th className="hidden md:table-cell">เบอร์โทร</th>
@@ -174,9 +182,16 @@ export default function DriversPage() {
               {drivers.map((d) => (
                 <tr key={d.id}>
                   <td className="font-mono text-sm font-semibold text-ev7-600">{d.case_id || '-'}</td>
+                  <td>
+                    {d.project_type ? (
+                      <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs font-semibold">{d.project_type}</span>
+                    ) : (
+                      <span className="text-gray-400 text-sm">-</span>
+                    )}
+                  </td>
                   <td className="font-medium">{d.full_name}</td>
-                  <td className="hidden sm:table-cell font-mono text-sm">{d.national_id}</td>
-                  <td className="hidden md:table-cell text-sm">{d.phone || '-'}</td>
+                  <td className="hidden sm:table-cell font-mono text-sm text-gray-500">{d.national_id_masked}</td>
+                  <td className="hidden md:table-cell text-sm text-gray-500">{d.phone_masked}</td>
                   <td>
                     {d.car_model ? (
                       <span className="bg-purple-50 text-purple-600 px-2 py-1 rounded text-xs font-semibold">{d.car_model}</span>
@@ -278,6 +293,7 @@ export default function DriversPage() {
                     value={addForm.full_name}
                     onChange={(e) => setAddForm({ ...addForm, full_name: e.target.value })}
                     className="input-field"
+                    placeholder="เช่น สมชาย ใจดี"
                     required
                   />
                 </div>
@@ -290,16 +306,15 @@ export default function DriversPage() {
                   value={addForm.national_id}
                   onChange={(e) => setAddForm({ ...addForm, national_id: e.target.value.replace(/\D/g, '') })}
                   className="input-field font-mono"
+                  placeholder="เลขบัตร 13 หลัก"
                   required
                 />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">วันเกิด *</label>
-                <input
-                  type="date"
+                <BuddhistDateInput
                   value={addForm.date_of_birth}
-                  onChange={(e) => setAddForm({ ...addForm, date_of_birth: e.target.value })}
-                  className="input-field"
+                  onChange={(iso) => setAddForm({ ...addForm, date_of_birth: iso })}
                   required
                 />
               </div>
@@ -311,6 +326,7 @@ export default function DriversPage() {
                   value={addForm.phone}
                   onChange={(e) => setAddForm({ ...addForm, phone: e.target.value.replace(/\D/g, '') })}
                   className="input-field"
+                  placeholder="เช่น 0812345678"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

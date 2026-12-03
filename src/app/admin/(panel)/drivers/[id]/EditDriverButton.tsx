@@ -4,50 +4,81 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Edit2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import BuddhistDateInput from '@/components/ui/BuddhistDateInput'
 
-interface DriverData {
-  id: string
-  case_id: string | null
-  full_name: string
-  national_id: string
-  date_of_birth: Date
-  phone: string | null
-  car_model: string | null
-  project_type: string | null
-  status: string
-  onboarding_status: string
+const EMPTY_FORM = {
+  case_id: '',
+  full_name: '',
+  national_id: '',
+  date_of_birth: '',
+  phone: '',
+  car_model: '',
+  project_type: '',
+  status: 'ACTIVE',
+  onboarding_status: 'NOT_STARTED',
 }
 
-export default function EditDriverButton({ driver, carModels }: { driver: DriverData, carModels: string[] }) {
+export default function EditDriverButton({ driverId, carModels }: { driverId: string, carModels: string[] }) {
   const router = useRouter()
   const [showModal, setShowModal] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [loadingData, setLoadingData] = useState(false)
   const [error, setError] = useState('')
+  const [form, setForm] = useState(EMPTY_FORM)
 
-  // Format date for input type="date"
-  const formattedDob = driver.date_of_birth
-    ? new Date(driver.date_of_birth).toISOString().split('T')[0]
-    : ''
+  /**
+   * ดึงค่าเต็มตอนกดแก้ไขเท่านั้น — หน้ารายละเอียดถือไว้แค่ค่าที่มาสก์แล้ว
+   * เลขบัตรและวันเกิดจึงไม่ติดอยู่ใน payload ของหน้าตั้งแต่แรกโหลด
+   */
+  const openModal = async () => {
+    setError('')
+    setForm(EMPTY_FORM)
+    setShowModal(true)
+    setLoadingData(true)
+    try {
+      const res = await fetch(`/api/admin/drivers/${driverId}/full`)
+      if (!res.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ')
+      const { driver } = await res.json()
+      setForm({
+        case_id: driver.case_id || '',
+        full_name: driver.full_name || '',
+        national_id: driver.national_id || '',
+        date_of_birth: driver.date_of_birth
+          ? new Date(driver.date_of_birth).toISOString().split('T')[0]
+          : '',
+        phone: driver.phone || '',
+        car_model: driver.car_model || '',
+        project_type: driver.project_type || '',
+        status: driver.status,
+        onboarding_status: driver.onboarding_status,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'โหลดข้อมูลไม่สำเร็จ')
+    } finally {
+      setLoadingData(false)
+    }
+  }
 
-  const [form, setForm] = useState({
-    case_id: driver.case_id || '',
-    full_name: driver.full_name || '',
-    national_id: driver.national_id || '',
-    date_of_birth: formattedDob,
-    phone: driver.phone || '',
-    car_model: driver.car_model || '',
-    project_type: driver.project_type || '',
-    status: driver.status,
-    onboarding_status: driver.onboarding_status,
-  })
+  // ปิดฟอร์มแล้วล้างค่าเต็มออกจากหน่วยความจำทันที
+  const closeModal = () => {
+    setShowModal(false)
+    setForm(EMPTY_FORM)
+    setError('')
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+
+    if (!form.date_of_birth) {
+      setError('กรุณากรอกวันเกิดให้ถูกต้อง (วว/ดด/ปปปป ปี พ.ศ.)')
+      return
+    }
+
     setLoading(true)
 
     try {
-      const res = await fetch(`/api/admin/drivers/${driver.id}`, {
+      const res = await fetch(`/api/admin/drivers/${driverId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
@@ -57,7 +88,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
         const data = await res.json()
         setError(data.error || 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล')
       } else {
-        setShowModal(false)
+        closeModal()
         router.refresh()
       }
     } catch (err: any) {
@@ -70,7 +101,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
   return (
     <>
       <button
-        onClick={() => setShowModal(true)}
+        onClick={openModal}
         className="btn-secondary py-2 px-3 text-sm flex items-center gap-2"
       >
         <Edit2 className="w-4 h-4" />
@@ -78,7 +109,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
       </button>
 
       {showModal && createPortal(
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+        <div className="modal-overlay" onClick={closeModal}>
           <div className="modal-content max-w-2xl" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-xl font-bold text-gray-900 mb-6">แก้ไขข้อมูลคนขับ</h2>
             
@@ -88,6 +119,11 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
               </div>
             )}
             
+            {loadingData ? (
+              <div className="flex justify-center py-12">
+                <div className="animate-spin w-8 h-8 border-4 border-ev7-500 border-t-transparent rounded-full" />
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -97,6 +133,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
                     value={form.case_id}
                     onChange={(e) => setForm({ ...form, case_id: e.target.value })}
                     className="input-field font-mono"
+                    placeholder="เลข Case ID"
                   />
                 </div>
                 <div>
@@ -106,6 +143,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
                     value={form.full_name}
                     onChange={(e) => setForm({ ...form, full_name: e.target.value })}
                     className="input-field"
+                    placeholder="เช่น สมชาย ใจดี"
                     required
                   />
                 </div>
@@ -120,16 +158,15 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
                     value={form.national_id}
                     onChange={(e) => setForm({ ...form, national_id: e.target.value.replace(/\D/g, '') })}
                     className="input-field font-mono"
+                    placeholder="เลขบัตร 13 หลัก"
                     required
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">วันเกิด *</label>
-                  <input
-                    type="date"
+                  <BuddhistDateInput
                     value={form.date_of_birth}
-                    onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
-                    className="input-field"
+                    onChange={(iso) => setForm({ ...form, date_of_birth: iso })}
                     required
                   />
                 </div>
@@ -144,6 +181,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '') })}
                     className="input-field"
+                    placeholder="เช่น 0812345678"
                   />
                 </div>
                 <div>
@@ -153,6 +191,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
                     value={form.car_model}
                     onChange={(e) => setForm({ ...form, car_model: e.target.value })}
                     className="input-field"
+                    placeholder="เช่น AION Y PLUS"
                     list="car-models-edit"
                   />
                   <datalist id="car-models-edit">
@@ -171,6 +210,7 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
                     value={form.project_type}
                     onChange={(e) => setForm({ ...form, project_type: e.target.value })}
                     className="input-field"
+                    placeholder="เช่น EV7, GRAB"
                     list="project-types-edit"
                   />
                   <datalist id="project-types-edit">
@@ -193,14 +233,15 @@ export default function EditDriverButton({ driver, carModels }: { driver: Driver
               </div>
 
               <div className="flex gap-3 pt-4">
-                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1 py-3">
+                <button type="button" onClick={closeModal} className="btn-secondary flex-1 py-3">
                   ยกเลิก
                 </button>
-                <button type="submit" disabled={loading} className="btn-primary flex-1 py-3">
+                <button type="submit" disabled={loading || loadingData} className="btn-primary flex-1 py-3">
                   {loading ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>,
         document.body
